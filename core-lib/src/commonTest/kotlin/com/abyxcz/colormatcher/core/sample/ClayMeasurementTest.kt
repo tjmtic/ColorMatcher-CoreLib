@@ -57,4 +57,43 @@ class ClayMeasurementTest {
     fun noClayPixelsIsNull() {
         assertNull(measureClay(photo, Patch(-50, -50, 2), card, grayCard))
     }
+
+    private fun photoOf(card: Srgb, clay: Srgb) =
+        PixelBuffer(20, 10, IntArray(200) { i -> argb(if (i % 20 < 10) card else clay) })
+
+    @Test
+    fun aCardPatchHalfOffTheCardIsUnusable() {
+        // Half card, half clay: the average is a plausible color that is not the card's.
+        val m = assertNotNull(measureClay(photo, clay, Patch(10, 5, 3), grayCard))
+        assertEquals(BalanceStatus.CARD_UNUSABLE, m.balance)
+        assertEquals(warmClay, m.color)
+    }
+
+    @Test
+    fun aShadowedCardIsUnusable() {
+        val shadowed = photoOf(Srgb(26, 26, 26), Srgb(60, 50, 40))
+        val m = assertNotNull(measureClay(shadowed, clay, card, grayCard))
+        assertEquals(BalanceStatus.CARD_UNUSABLE, m.balance)
+        assertEquals(Srgb(60, 50, 40), m.color)
+    }
+
+    @Test
+    fun aClayThatWouldPassWhiteIsNotBalanced() {
+        val bright = Srgb(100, 100, 230)
+        val m = assertNotNull(measureClay(photoOf(warmCard, bright), clay, card, grayCard))
+        assertEquals(BalanceStatus.CARD_UNUSABLE, m.balance)
+        assertEquals(bright, m.color)
+    }
+
+    @Test
+    fun anyColorIsMeasuredAgainstTheCardTheSameWay() {
+        val m = measureAgainstCard(warmClay, 1.5, photo, card, grayCard)
+        assertEquals(assertNotNull(measureClay(photo, clay, card, grayCard)).color, m.color)
+        assertEquals(1.5, m.spread)
+        assertEquals(BalanceStatus.BALANCED, m.balance)
+        assertEquals(
+            BalanceStatus.NO_CARD,
+            measureAgainstCard(warmClay, 1.5, photo, null, grayCard).balance,
+        )
+    }
 }
